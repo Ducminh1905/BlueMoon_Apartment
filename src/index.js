@@ -6049,8 +6049,13 @@ function numberToWords(num) {
     
     return result.trim();
 }
+const { registerParkingRoutes } = require('./parking');
+registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureToQuan });
+
 // Start the server
 const port = process.env.PORT || 5000;
-app.listen(port, () => {
-    console.log(`Apartment Management System running on port ${port}`);
-});
+if (require.main === module) {
+    app.listen(port, () => {
+        console.log(`Apartment Management System running on port ${port}`);
+    });
+}
