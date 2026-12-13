@@ -14,7 +14,7 @@ beforeAll(async () => {
   const mongoUri = global.testConfig.mongoServer.getUri();
   
   // Thiết lập connection cho test
-  global.testConfig.testConnection = mongoose.createConnection(mongoUri);
+  global.testConfig.testConnection = await mongoose.createConnection(mongoUri).asPromise();
   
   // Set timeout cho các test
   jest.setTimeout(30000);

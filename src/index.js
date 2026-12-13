@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require("express");
 const path = require("path");
 const session = require('express-session');
@@ -5,7 +6,8 @@ const puppeteer = require('puppeteer');
 const PDFDocument = require('pdfkit');
 const jwt = require('jsonwebtoken');
 const SECRET = 'my-jwt-secret';
-const { 
+const {
+    connectDatabase,
     UserCollection, 
     ApartmentCollection, 
     ResidentCollection, 
@@ -1042,9 +1044,10 @@ app.get("/api/toquan/hokhau-nhankhau", ensureAuthenticated, ensureToQuan, async 
 // API tạo hộ khẩu mới
 app.post("/api/toquan/hokhau/create", ensureAuthenticated, ensureToQuan, async (req, res) => {
     try {
-        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, khuVuc, ghiChu } = req.body;
-        
-        if (!soHoKhau || !hoTenChuHo || !diaChi) {
+        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, khuVuc, ghiChu, ngaySinhChuHo, gioiTinhChuHo } = req.body;
+        const ngaySinh = new Date(ngaySinhChuHo);
+
+        if (!soHoKhau || !hoTenChuHo || !diaChi || !ngaySinhChuHo || isNaN(ngaySinh.getTime()) || !['Nam', 'Nữ'].includes(gioiTinhChuHo)) {
             return res.status(400).json({
                 success: false,
                 error: "Vui lòng điền đầy đủ thông tin bắt buộc"
@@ -1077,8 +1080,20 @@ app.post("/api/toquan/hokhau/create", ensureAuthenticated, ensureToQuan, async (
             ghiChu: ghiChu || ""
         });
         
+        const chuHo = new NhanKhauCollection({
+            hoTen: hoTenChuHo, ngaySinh, gioiTinh: gioiTinhChuHo,
+            hoKhau: newHoKhau._id, quanHeVoiChuHo: 'Chủ hộ',
+            ngayDangKyThuongTru: parsedDate
+        });
+        await chuHo.validate();
         await newHoKhau.save();
-        
+        try {
+            await chuHo.save();
+        } catch (error) {
+            await HoKhauCollection.deleteOne({ _id: newHoKhau._id });
+            throw error;
+        }
+
         // Ghi lại biến đổi
         const bienDoi = new BienDoiNhanKhauCollection({
             hoKhau: newHoKhau._id,
@@ -1580,8 +1595,12 @@ app.get("/toquan/hokhau/add", ensureAuthenticated, ensureToQuan, (req, res) => {
 
 app.post("/toquan/hokhau/add", ensureAuthenticated, ensureToQuan, async (req, res) => {
     try {
-        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, ghiChu } = req.body;
-        
+        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, khuVuc, ghiChu, ngaySinhChuHo, gioiTinhChuHo } = req.body;
+        const ngaySinh = new Date(ngaySinhChuHo);
+        if (!soHoKhau || !hoTenChuHo || !diaChi || !ngaySinhChuHo || isNaN(ngaySinh.getTime()) || !['Nam', 'Nữ'].includes(gioiTinhChuHo)) {
+            return res.status(400).render("add-hokhau", { error: "Vui lòng điền đầy đủ thông tin bắt buộc", formData: req.body });
+        }
+
         // Kiểm tra sổ hộ khẩu đã tồn tại chưa
         const existingHoKhau = await HoKhauCollection.findOne({ soHoKhau });
         if (existingHoKhau) {
@@ -1614,8 +1633,23 @@ app.post("/toquan/hokhau/add", ensureAuthenticated, ensureToQuan, async (req, re
             ghiChu: ghiChu || ""
         });
         
+        const chuHo = new NhanKhauCollection({
+            hoTen: hoTenChuHo,
+            ngaySinh,
+            gioiTinh: gioiTinhChuHo,
+            hoKhau: newHoKhau._id,
+            quanHeVoiChuHo: 'Chủ hộ',
+            ngayDangKyThuongTru: parsedDate
+        });
+        await chuHo.validate();
         await newHoKhau.save();
-        
+        try {
+            await chuHo.save();
+        } catch (error) {
+            await HoKhauCollection.deleteOne({ _id: newHoKhau._id });
+            throw error;
+        }
+
         // Ghi lại biến đổi nhân khẩu
         const bienDoi = new BienDoiNhanKhauCollection({
             hoKhau: newHoKhau._id,
@@ -3395,9 +3429,10 @@ app.get("/api/toquan/hokhau-nhankhau", ensureAuthenticated, ensureToQuan, async 
 // API tạo hộ khẩu mới
 app.post("/api/toquan/hokhau/create", ensureAuthenticated, ensureToQuan, async (req, res) => {
     try {
-        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, khuVuc, ghiChu } = req.body;
-        
-        if (!soHoKhau || !hoTenChuHo || !diaChi) {
+        const { soHoKhau, hoTenChuHo, diaChi, ngayLamHoKhau, khuVuc, ghiChu, ngaySinhChuHo, gioiTinhChuHo } = req.body;
+        const ngaySinh = new Date(ngaySinhChuHo);
+
+        if (!soHoKhau || !hoTenChuHo || !diaChi || !ngaySinhChuHo || isNaN(ngaySinh.getTime()) || !['Nam', 'Nữ'].includes(gioiTinhChuHo)) {
             return res.status(400).json({
                 success: false,
                 error: "Vui lòng điền đầy đủ thông tin bắt buộc"
@@ -3430,8 +3465,20 @@ app.post("/api/toquan/hokhau/create", ensureAuthenticated, ensureToQuan, async (
             ghiChu: ghiChu || ""
         });
         
+        const chuHo = new NhanKhauCollection({
+            hoTen: hoTenChuHo, ngaySinh, gioiTinh: gioiTinhChuHo,
+            hoKhau: newHoKhau._id, quanHeVoiChuHo: 'Chủ hộ',
+            ngayDangKyThuongTru: parsedDate
+        });
+        await chuHo.validate();
         await newHoKhau.save();
-        
+        try {
+            await chuHo.save();
+        } catch (error) {
+            await HoKhauCollection.deleteOne({ _id: newHoKhau._id });
+            throw error;
+        }
+
         // Ghi lại biến đổi
         const bienDoi = new BienDoiNhanKhauCollection({
             hoKhau: newHoKhau._id,
@@ -5926,13 +5973,6 @@ app.get("/print-receipt-html/:id", ensureAuthenticated, ensureAdmin, async (req,
     }
 });
 
-// Add middleware function for resident role
-function ensureCuDan(req, res, next) {
-    if (req.session.role === 'cudan') {
-        return next();
-    }
-    res.status(403).send("Access Denied: Resident privileges required");
-}
 // Helper function to get status text in Vietnamese
 function getStatusText(status) {
     switch(status) {
@@ -6049,8 +6089,15 @@ function numberToWords(num) {
     
     return result.trim();
 }
+module.exports = app;
+
 // Start the server
 const port = process.env.PORT || 5000;
-app.listen(port, () => {
-    console.log(`Apartment Management System running on port ${port}`);
+connectDatabase().then(() => {
+    app.listen(port, () => {
+        console.log(`Apartment Management System running on port ${port}`);
+    });
+}).catch((err) => {
+    console.error('Database cannot be connected:', err.message);
+    process.exitCode = 1;
 });

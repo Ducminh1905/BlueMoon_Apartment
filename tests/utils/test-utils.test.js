@@ -193,7 +193,7 @@ describe('Test Utility Functions', () => {
 
   // TEST 12: Test phone number validation regex
   test('Should validate phone numbers correctly', () => {
-    const phonePattern = /^(0|\+84)(\d{9,10})$/;
+    const phonePattern = /^(0|\+84)\d{9}$/;
     
     const validPhones = [
       '0123456789',
@@ -221,7 +221,7 @@ describe('Test Utility Functions', () => {
 
   // TEST 13: Test email validation regex
   test('Should validate emails correctly', () => {
-    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const emailPattern = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
     
     const validEmails = [
       'test@example.com',

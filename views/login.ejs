@@ -479,6 +479,37 @@
                 font-size: 26px;
             }
         }
+        /* Keep the form usable on both small and short screens. */
+        body {
+            height: auto;
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+
+        .login-container {
+            min-height: 100vh;
+            height: auto;
+            padding: 24px;
+            justify-content: center;
+        }
+
+        .login-form {
+            width: 100%;
+            max-width: 480px;
+            padding: 32px;
+            border-radius: 28px;
+        }
+
+        .login-header { margin-bottom: 12px; }
+        .login-header h2 { font-size: 32px; margin-bottom: 0; }
+        .login-subtitle { font-size: 16px; margin-bottom: 24px; }
+        .input-field { padding: 10px 16px; margin-bottom: 16px; border-width: 2px; }
+        .input-field .icon-container { width: 40px; height: 40px; flex-shrink: 0; margin-right: 16px; }
+        .input-field i { font-size: 16px; }
+        .input-field input { min-width: 0; font-size: 16px; }
+        .btn-login { padding: 14px; margin-top: 8px; font-size: 16px; }
+        .alert-custom { padding: 12px; margin-bottom: 16px; font-size: 16px; }
     </style>
 </head>
 <body>

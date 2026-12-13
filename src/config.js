@@ -1,15 +1,11 @@
 const mongoose = require('mongoose');
 
-const connect = mongoose.connect("mongodb://0.0.0.0:27017/BlueMoonApartment");
-
-connect.then(() => {
-    console.log("Database Connected Successfully");
+async function connectDatabase() {
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/BlueMoonApartment');
+    console.log('Database Connected Successfully');
     // Initialize default data
-    createDefaultAdmin();
-})
-.catch((err) => {
-    console.log("Database cannot be Connected:", err.message);
-});
+    await createDefaultAdmin();
+}
 const UserSchema = new mongoose.Schema({
     name: {
         type: String,
@@ -959,7 +955,8 @@ async function createSampleData() {
 }
 
 // Export models for use in other files
-module.exports = { 
+module.exports = {
+    connectDatabase,
     UserCollection, 
     ApartmentCollection, 
     ResidentCollection, 

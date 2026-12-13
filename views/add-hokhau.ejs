@@ -460,6 +460,25 @@
                     </div>
                     
                     <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="ngaySinhChuHo" class="form-label required-label">Ngày sinh chủ hộ</label>
+                                <input type="date" id="ngaySinhChuHo" name="ngaySinhChuHo" class="form-control" required value="<%= typeof formData !== 'undefined' ? formData.ngaySinhChuHo || '' : '' %>">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label for="gioiTinhChuHo" class="form-label required-label">Giới tính chủ hộ</label>
+                                <select id="gioiTinhChuHo" name="gioiTinhChuHo" class="form-control" required>
+                                    <option value="">-- Chọn giới tính --</option>
+                                    <option value="Nam" <%= typeof formData !== 'undefined' && formData.gioiTinhChuHo === 'Nam' ? 'selected' : '' %>>Nam</option>
+                                    <option value="Nữ" <%= typeof formData !== 'undefined' && formData.gioiTinhChuHo === 'Nữ' ? 'selected' : '' %>>Nữ</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
                         <div class="col-12">
                             <div class="form-group">
                                 <label for="diaChi" class="form-label required-label">Địa chỉ</label>

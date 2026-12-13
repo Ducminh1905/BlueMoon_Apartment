@@ -731,18 +731,20 @@ test('Should validate gender enum values', async () => {
 
   // TEST 18: Population change tracking details
   test('Should record detailed population changes', async () => {
-    const hoKhau = await HoKhauCollection.create(
-      global.testHelpers.createMockHoKhau({ soHoKhau: 'HK001' })
-    );
+    const hoKhauResponse = await agent
+      .post('/toquan/hokhau/add')
+      .send(global.testHelpers.createMockHoKhau({ soHoKhau: 'HK001' }));
+    expect(hoKhauResponse.status).toBe(201);
 
-    const nhanKhauData = global.testHelpers.createMockNhanKhau(hoKhau._id, {
+    const nhanKhauData = global.testHelpers.createMockNhanKhau(hoKhauResponse.body.data._id, {
       hoTen: 'Test Person'
     });
 
     // Add resident
-    await agent
+    const residentResponse = await agent
       .post('/toquan/nhankhau/add')
       .send(nhanKhauData);
+    expect(residentResponse.status).toBe(201);
 
     const response = await agent.get('/api/biendoi');
 
@@ -940,12 +942,6 @@ test('Should validate gender enum values', async () => {
     }
   });
 
-  afterAll(async () => {
-    // Cleanup
-    if (testConnection) {
-      await testConnection.close();
-    }
-  });
 });
 
 // Additional helper tests for data validation
@@ -972,7 +968,7 @@ describe('Data Validation Helpers', () => {
     expect(mockNhanKhau).toHaveProperty('quanHeVoiChuHo');
     
     expect(['Nam', 'Nữ']).toContain(mockNhanKhau.gioiTinh);
-    expect(mockNhanKhau.hoKhau).toBe(mockObjectId.toString());
+    expect(mockNhanKhau.hoKhau).toEqual(mockObjectId);
   });
 
   test('Date formatting should work correctly', () => {
