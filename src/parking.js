@@ -1,16 +1,25 @@
 const mongoose = require("mongoose");
-const {
-    VEHICLE_TYPES,
-    PARKING_FEE_RATES,
-    ResidentProfileCollection,
-    VehicleRegistrationCollection,
-    ParkingFeeCollection,
-    VehicleLogCollection,
-    ParkingNotificationCollection
-} = require("./config");
+
+const VEHICLE_TYPES = ["motorbike", "car", "bicycle"];
+const PARKING_FEE_RATES = Object.freeze({
+    bicycle: 50000,
+    motorbike: 150000,
+    car: 500000
+});
 
 const PAYMENT_METHODS = ["cash", "bank", "qr"];
 const VEHICLE_STATUS_FILTERS = ["pending", "active", "suspended", "cancelled"];
+
+function getDefaultModels() {
+    const config = require("./config");
+    return {
+        ResidentProfileCollection: config.ResidentProfileCollection,
+        VehicleRegistrationCollection: config.VehicleRegistrationCollection,
+        ParkingFeeCollection: config.ParkingFeeCollection,
+        VehicleLogCollection: config.VehicleLogCollection,
+        ParkingNotificationCollection: config.ParkingNotificationCollection
+    };
+}
 
 function normalizeLicensePlate(value) {
     return String(value || "").trim().toUpperCase();
@@ -57,8 +66,8 @@ function generateCardNumber() {
     return `BM${timestamp}${random}`;
 }
 
-async function getResidentApartment(userId) {
-    const profile = await ResidentProfileCollection.findOne({ userId: String(userId) }).lean();
+async function getResidentApartment(userId, models = getDefaultModels()) {
+    const profile = await models.ResidentProfileCollection.findOne({ userId: String(userId) }).lean();
     return profile && profile.apartment ? profile.apartment : "A0101";
 }
 
@@ -69,9 +78,10 @@ async function createParkingNotification(
     title,
     message,
     type,
-    relatedVehicle = null
+    relatedVehicle = null,
+    models = getDefaultModels()
 ) {
-    return ParkingNotificationCollection.create({
+    return models.ParkingNotificationCollection.create({
         recipient: String(recipientId),
         recipientName,
         apartment: apartment || "",
@@ -82,13 +92,13 @@ async function createParkingNotification(
     });
 }
 
-async function createInitialParkingFee(registration, now = new Date()) {
+async function createInitialParkingFee(registration, now = new Date(), models = getDefaultModels()) {
     const fromDate = new Date(now.getFullYear(), now.getMonth(), 1);
     const nextMonthStart = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     const toDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     const dueDate = new Date(now.getFullYear(), now.getMonth() + 1, 5);
 
-    const existingFee = await ParkingFeeCollection.findOne({
+    const existingFee = await models.ParkingFeeCollection.findOne({
         vehicleRegistration: registration._id,
         fromDate: { $gte: fromDate, $lt: nextMonthStart }
     }).lean();
@@ -96,7 +106,7 @@ async function createInitialParkingFee(registration, now = new Date()) {
     if (existingFee) return existingFee;
 
     const feeAmount = PARKING_FEE_RATES[registration.vehicleType] || 100000;
-    const parkingFee = await ParkingFeeCollection.create({
+    const parkingFee = await models.ParkingFeeCollection.create({
         vehicleRegistration: registration._id,
         resident: String(registration.resident),
         residentName: registration.residentName,
@@ -118,23 +128,31 @@ async function createInitialParkingFee(registration, now = new Date()) {
         "Phí gửi xe tháng mới",
         `Phí gửi xe cho biển số ${registration.licensePlate} đã được tạo. Số tiền: ${feeAmount.toLocaleString("vi-VN")} VNĐ. Hạn nộp: ${dueDate.toLocaleDateString("vi-VN")}.`,
         "fee_due",
-        registration._id
+        registration._id,
+        models
     );
 
     return parkingFee;
 }
 
-async function createMonthlyParkingFees(now = new Date()) {
-    const activeVehicles = await VehicleRegistrationCollection.find({ status: "active" }).lean();
+async function createMonthlyParkingFees(now = new Date(), models = getDefaultModels()) {
+    const activeVehicles = await models.VehicleRegistrationCollection.find({ status: "active" }).lean();
     const created = [];
     for (const vehicle of activeVehicles) {
-        const fee = await createInitialParkingFee(vehicle, now);
+        const fee = await createInitialParkingFee(vehicle, now, models);
         if (fee) created.push(fee);
     }
     return created;
 }
 
-function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureToQuan }) {
+function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureToQuan }, customModels = null) {
+    const models = customModels || getDefaultModels();
+    const {
+        VehicleRegistrationCollection,
+        ParkingFeeCollection,
+        VehicleLogCollection,
+        ParkingNotificationCollection
+    } = models;
     // ===============================
     // CƯ DÂN: ĐĂNG KÝ XE, PHÍ GỬI XE & THÔNG BÁO
     // ===============================
@@ -143,7 +161,7 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
         try {
             const userId = String(req.session.userId);
             const [apartment, vehicles, fees, notifications] = await Promise.all([
-                getResidentApartment(userId),
+                getResidentApartment(userId, models),
                 VehicleRegistrationCollection.find({ resident: userId }).sort({ registrationDate: -1 }).lean(),
                 ParkingFeeCollection.find({ resident: userId }).sort({ createdAt: -1 }).lean(),
                 ParkingNotificationCollection.find({ recipient: userId }).sort({ createdAt: -1 }).limit(15).lean()
@@ -173,7 +191,7 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
         try {
             const userId = String(req.session.userId);
             const residentName = req.session.name;
-            const savedApartment = await getResidentApartment(userId);
+            const savedApartment = await getResidentApartment(userId, models);
             const { data, errors } = validateVehicleRegistration(req.body, savedApartment);
 
             const renderWithError = async (errorList, statusCode = 400) => {
@@ -226,7 +244,8 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
                 "Đăng ký xe mới cần duyệt",
                 `Cư dân ${residentName} (căn hộ ${data.apartment}) đã đăng ký xe ${data.vehicleType} biển số ${data.licensePlate}.`,
                 "general",
-                newVehicle._id
+                newVehicle._id,
+                models
             );
 
             return res.redirect("/cudan/parking/register?success=1");
@@ -294,7 +313,8 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
                 "Thanh toán phí gửi xe thành công",
                 `Bạn đã thanh toán phí gửi xe biển số ${fee.licensePlate} số tiền ${fee.feeAmount.toLocaleString("vi-VN")} VNĐ.`,
                 "fee_due",
-                fee.vehicleRegistration
+                fee.vehicleRegistration,
+                models
             );
 
             return res.json({ success: true, message: "Thanh toán phí gửi xe thành công!", data: fee });
@@ -437,10 +457,11 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
                 "Đăng ký xe được duyệt",
                 `Đăng ký xe ${registration.vehicleType} biển số ${registration.licensePlate} đã được duyệt. Mã thẻ gửi xe của bạn là: ${finalCardNumber}.`,
                 "registration_approved",
-                registration._id
+                registration._id,
+                models
             );
 
-            const initialFee = await createInitialParkingFee(registration);
+            const initialFee = await createInitialParkingFee(registration, new Date(), models);
 
             return res.json({
                 success: true,
@@ -484,7 +505,8 @@ function registerParkingRoutes(app, { ensureAuthenticated, ensureCuDan, ensureTo
                 "Đăng ký xe bị từ chối",
                 `Đăng ký xe ${registration.vehicleType} biển số ${registration.licensePlate} bị từ chối. Lý do: ${reason}.`,
                 "registration_rejected",
-                registration._id
+                registration._id,
+                models
             );
 
             return res.json({
