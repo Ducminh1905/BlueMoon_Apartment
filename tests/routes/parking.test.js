@@ -98,6 +98,12 @@ function createTestModels(conn) {
 }
 
 describe("Parking Management (TV5) unit tests", () => {
+    beforeAll(async () => {
+        if (global.testConfig && global.testConfig.testConnection) {
+            await global.testConfig.testConnection.asPromise();
+        }
+    });
+
     test("normalizeLicensePlate trims and uppercases license plate", () => {
         expect(normalizeLicensePlate("  29a-123.45 ")).toBe("29A-123.45");
         expect(normalizeLicensePlate("")).toBe("");
